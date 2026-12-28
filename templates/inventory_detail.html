@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "ui.html" import icon %}
+{% block title %}{{ part.part_name or ('Part #' ~ part.id) }}{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><p class="eyebrow">Inventory part</p><h1>{{ part.part_name or ('Part #' ~ part.id) }}</h1></div>
+  <div class="heading-actions">
+    <a class="button subtle" href="{{ url_for('parts_inventory') }}">Back to inventory</a>
+    {% if g.user.role == 'admin' %}
+    <a class="button primary" href="{{ url_for('inventory_form', part_id=part.id) }}">{{ icon("edit") }} Edit part</a>
+    {% endif %}
+  </div>
+</div>
+<dl class="metrics">
+  <div><dt>Quantity in stock</dt><dd>{{ part.quantity_on_hand }}</dd></div>
+  <div><dt>Cost</dt><dd>${{ "%.2f"|format(part.our_cost) }}</dd></div>
+  <div><dt>List price</dt><dd>${{ "%.2f"|format(part.list_price) }}</dd></div>
+</dl>
+<section class="panel">
+  <h2>{{ icon("box") }} Part details</h2>
+  <dl class="detail-grid">
+    {% for key, label in [('part_number','Part number'), ('part_name','Part name'), ('brand','Brand'),
+                          ('machine','Machine / model'), ('supplier','Supplier'), ('notes','Notes')] %}
+    <div><dt>{{ label }}</dt><dd>{{ part[key] or '—' }}</dd></div>
+    {% endfor %}
+  </dl>
+</section>
+{% if g.user.role == 'admin' %}
+<section class="heading-actions">
+  <form method="post" action="{{ url_for('inventory_delete', part_id=part.id) }}" data-confirm="Permanently remove this inventory part?">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="button danger" type="submit">{{ icon("trash") }} Remove part</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

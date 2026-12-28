@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "ui.html" import icon %}
+{% block title %}Messages{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><p class="eyebrow">TEAM COMMUNICATION</p><h1>Messages</h1><p class="muted">Private conversations between BenchSlip accounts.</p></div>
+  <a class="button primary" href="{{ url_for('directory') }}">{{ icon("people") }} Find people</a>
+</div>
+<section class="panel">
+  <div class="section-heading"><h2>{{ icon("message") }} Your conversations</h2><span class="muted">{{ conversations|length }} total</span></div>
+  {% if conversations %}
+  <div class="conversation-list">
+    {% for item in conversations %}
+    <div class="conversation-card">
+      <a class="conversation-card-link" href="{{ url_for('conversation', conversation_id=item.id) }}">
+        <span class="avatar">{{ item.display_name[:1]|upper }}</span>
+        <span class="conversation-card-heading">
+          <strong>{{ item.display_name }}</strong>
+          <span class="muted">{{ "Group" if item.kind == "group" else "Direct message" }}{% if item.last_message_at %} · {{ item.last_message_at|display_datetime }}{% endif %}</span>
+        </span>
+        <span class="conversation-preview">{{ item.last_message or "No messages yet. Open to start the conversation." }}</span>
+        {% if item.unread_count %}<span class="unread-badge">{{ item.unread_count }} unread</span>{% endif %}
+      </a>
+      <form method="post" action="{{ url_for('hide_conversation', conversation_id=item.id) }}" data-confirm="Delete this entire conversation from your inbox? Other participants will still see it.">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="text-button danger" type="submit">Delete</button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="empty">No conversations yet. Visit <a href="{{ url_for('directory') }}">People</a> to message someone{% if g.user.role == 'admin' %} or create a group chat{% endif %}.</p>
+  {% endif %}
+</section>
+{% endblock %}

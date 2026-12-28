@@ -1,0 +1,120 @@
+{% from 'ui.html' import icon %}
+{% set current = request.endpoint or '' %}
+{% set sales = g.user and g.user.app_view == 'salesman' %}
+{% set new_repair = current == 'repair_form' and not request.view_args.get('repair_id') %}
+{% set home = 'repairs' if sales else 'dashboard' %}
+{% macro nav_link(endpoint, label, symbol, active) -%}
+<a href="{{ url_for(endpoint) }}"{% if active %} aria-current="page"{% endif %}>{{ icon(symbol) }}{{ label }}{% if endpoint == 'messages' and unread_messages %}<span class="unread-indicator" aria-label="Unread messages">{{ unread_messages }}</span>{% endif %}</a>
+{%- endmacro %}
+{% macro navigation() %}
+<nav class="navigation" aria-label="Main navigation">
+  <h2>{{ 'Sales desk' if sales else 'Workshop' }}</h2>
+  {% if not sales %}{{ nav_link('dashboard', 'Dashboard', 'dashboard', current == 'dashboard') }}{% endif %}
+  {{ nav_link('repairs', 'Repairs', 'wrench', current.startswith('repair') or current.startswith('completed_repair')) }}
+  {% if not sales %}
+  {{ nav_link('customers', 'Customers', 'customers', current.startswith('customer')) }}
+  <h2>Reference</h2>
+  {{ nav_link('machines', 'Machines', 'machine', current.startswith('machine') or current == 'view_manual') }}
+  {{ nav_link('parts_inventory', 'Parts inventory', 'box', current in ['parts_inventory','inventory_form','inventory_detail']) }}
+  {{ nav_link('inventory_price_lists', 'Price lists', 'tag', current == 'inventory_price_lists') }}
+  {% endif %}
+  <h2>Team</h2>
+  {{ nav_link('directory', 'People', 'people', current == 'directory') }}
+  {{ nav_link('messages', 'Messages', 'message', current in ['messages','conversation']) }}
+  <h2>Settings</h2>
+  {{ nav_link('account', 'My account', 'user', current == 'account') }}
+  {% if not sales and g.user.role == 'admin' %}{{ nav_link('users', 'User accounts', 'shield', current == 'users') }}{% endif %}
+</nav>
+<div class="preferences">
+  <label class="theme-picker">{{ icon('theme') }}Theme
+    <select data-theme-select aria-label="Colour theme">
+      <option value="rtx">Standard</option>
+      <option value="yoke">Studio Yoke</option>
+    </select>
+  </label>
+  <form method="post" action="{{ url_for('logout') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="button subtle" type="submit">{{ icon('logout') }} Sign out</button>
+  </form>
+</div>
+{% endmacro %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0c1015">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="BenchSlip">
+  <meta name="format-detection" content="telephone=no">
+  <title>{% block title %}BenchSlip{% endblock %} · Equipment repair desk</title>
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
+  <link rel="icon" type="image/png" sizes="192x192" href="{{ url_for('static', filename='app-icon-192.png') }}">
+  <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
+  <script src="{{ url_for('static', filename='theme.js') }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='benchslip.css') }}">
+  <script src="{{ url_for('static', filename='benchslip.js') }}" defer></script>
+</head>
+<body>
+  {% set logo = url_for('static', filename='benchslip-logo.png') %}
+  {% if g.user %}
+  <a class="skip" href="#main">Skip to content</a>
+  <aside class="sidebar">
+    <a class="brand" href="{{ url_for(home) }}" aria-label="BenchSlip repair desk">
+      <img src="{{ logo }}" alt="BenchSlip">
+    </a>
+    {{ navigation() }}
+  </aside>
+  <header class="toolbar">
+    <button class="mobile-toggle" type="button" aria-label="Open navigation" aria-controls="mobile-menu" data-mobile-menu-toggle>{{ icon('list') }}</button>
+    <button class="search-launch" aria-keyshortcuts="Control+k" type="button" data-search-open aria-haspopup="dialog">
+      {{ icon('search') }}<span>Search {{ 'my repairs and pages' if sales else 'repairs, customers, parts and more' }}…</span><kbd>Ctrl K</kbd>
+    </button>
+    <div class="today">{{ icon('calendar') }}<time data-today></time></div>
+    <a class="profile" aria-label="My account, {{ g.user.username }}" href="{{ url_for('account') }}"><span class="avatar">{{ g.user.username[:1]|upper }}</span>
+      <span>{{ g.user.username }}<small>{{ 'Salesman' if sales else g.user.role|title }}</small></span>
+    </a>
+  </header>
+  <dialog id="mobile-menu" aria-label="App menu">
+    <div class="section-heading"><img src="{{ logo }}" alt="BenchSlip"><button class="button compact" type="button" data-mobile-menu-close aria-label="Close menu">{{ icon('close') }}</button></div>
+    {{ navigation() }}
+  </dialog>
+  <nav class="mobile-tabbar" aria-label="Primary mobile navigation">
+    {{ nav_link(home, 'Repairs' if sales else 'Home', 'wrench' if sales else 'dashboard', current == home) }}
+    {% if sales %}
+    {{ nav_link('directory', 'People', 'people', current == 'directory') }}
+    {{ nav_link('messages', 'Messages', 'message', current in ['messages','conversation']) }}
+    {% else %}
+    {{ nav_link('repairs', 'Repairs', 'wrench', (current.startswith('repair') or current.startswith('completed_repair')) and not new_repair) }}
+    {{ nav_link('repair_form', 'New', 'plus', new_repair) }}
+    {{ nav_link('parts_inventory', 'Parts', 'box', current == 'parts_inventory' or current.startswith('inventory_')) }}
+    {% endif %}
+    <button type="button" aria-controls="mobile-menu" data-mobile-menu-toggle>{{ icon('list') }}More</button>
+  </nav>
+  <dialog class="finder" aria-label="Search BenchSlip" data-search-url="{{ url_for('global_search') }}">
+    <div class="finder-input">{{ icon('search') }}
+      <input type="search" maxlength="200" aria-label="Search BenchSlip" placeholder="{{ 'My repairs, pages' if sales else 'Repair #, customer, slip, serial, model, manual, part' }}…" autocomplete="off" autofocus>
+      <button class="button subtle compact" type="button" data-search-close aria-label="Close search">Esc</button>
+    </div>
+    <p class="finder-status" role="status"></p>
+    <div class="finder-results"></div>
+    <footer>↑ ↓ to move <span>Enter to open</span> <span>Esc to close</span></footer>
+  </dialog>
+  {% endif %}
+  <main id="main" class="{{ 'page' if g.user else 'auth-page' }}">
+    {% if not g.user %}<img class="auth-logo" src="{{ logo }}" alt="BenchSlip">{% endif %}
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+      <div class="messages" aria-live="polite">
+        {% for category, message in messages %}
+        <p class="notice {{ category }}">{{ message }}</p>
+        {% endfor %}
+      </div>
+      {% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

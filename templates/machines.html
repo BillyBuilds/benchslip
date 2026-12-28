@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "ui.html" import icon, catalog_search %}
+{% block title %}Machines{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">REFERENCE CATALOG</p><h1>Machines and manuals</h1></div><a class="button primary" href="{{ url_for('machine_form') }}">{{ icon("plus") }} Add machine</a></div>
+{{ catalog_search(query, 'Search manufacturer, model, type, serial, or nickname', 'machines') }}
+<section class="panel">
+  <div class="section-heading"><h2>{{ icon("machine") }} Machine catalog</h2><span class="muted">{{ records|length }} models</span></div>
+  {% if records %}
+  <div class="table-wrap"><table class="register">
+    <thead><tr><th>Nickname</th><th>Type</th><th>Manufacturer</th><th>Model</th><th>Library</th><th></th>{% if g.user.role == 'admin' %}<th></th>{% endif %}</tr></thead>
+    <tbody>{% for item in records %}
+      <tr class="clickable-row" data-row-link="{{ url_for('machine_form', machine_id=item.id) }}" tabindex="0" aria-label="Edit {{ item.manufacturer }} {{ item.model }}">
+        <td>{{ item.nickname or "—" }}</td><td>{{ item.machine_type }}</td><td>{{ item.manufacturer }}</td><td>{{ item.model }}</td>
+        <td><a class="button subtle" href="{{ url_for('machine_manuals', machine_id=item.id) }}" aria-label="Manuals for {{ item.manufacturer }} {{ item.model }}, {{ item.file_count }} files">{{ icon("book") }} Manuals · {{ item.file_count }} {{ "file" if item.file_count == 1 else "files" }}</a></td>
+        <td><a href="{{ url_for('machine_form', machine_id=item.id) }}">Edit</a></td>
+        {% if g.user.role == 'admin' %}<td><form method="post" action="{{ url_for('delete_machine', machine_id=item.id) }}" data-confirm="Permanently delete this machine reference?">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="text-button danger" type="submit">Delete</button>
+        </form></td>{% endif %}
+      </tr>
+    {% endfor %}</tbody>
+  </table></div><p class="muted small">Showing up to 500 matching records.</p>
+  {% else %}<p class="empty">{% if query %}No matches. Try the model number or clear the search.{% else %}Add a machine to start its manual library. Saving a repair also adds new models here.{% endif %}</p>{% endif %}
+</section>
+{% endblock %}

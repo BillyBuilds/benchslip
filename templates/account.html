@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "ui.html" import icon %}
+{% block title %}My account{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><p class="eyebrow">ACCOUNT SETTINGS</p><h1>My account</h1><p class="muted">Signed in as {{ g.user.username }} · {{ g.user.role|title }}</p></div>
+</div>
+<section class="panel password-panel">
+  <h2>{{ icon("shield") }} Change password</h2>
+  <p class="muted">Enter your current password to make a change. Sign in again with your new password afterwards.</p>
+  <form method="post" action="{{ url_for('account') }}" class="stack password-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>Current password<input type="password" name="current_password" autocomplete="current-password" required></label>
+    <label>New password <span class="muted">14–1024 characters, with letters and numbers</span><input type="password" name="new_password" autocomplete="new-password" required minlength="14" maxlength="1024"></label>
+    <label>Confirm new password<input type="password" name="confirm_password" autocomplete="new-password" required minlength="14" maxlength="1024"></label>
+    <div class="form-actions"><button class="button primary" type="submit">Change password</button></div>
+  </form>
+</section>
+{% endblock %}

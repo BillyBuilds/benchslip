@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% from "ui.html" import icon %}
+{% block title %}Repairs{% endblock %}
+{% set read_only = g.user.app_view == 'salesman' %}
+
+{% macro repair_list(status, records) %}
+<section class="panel repair-section" id="{{ status|lower }}-repairs">
+  <div class="section-heading">
+    <h2>{{ status }} Repairs <span class="repair-count">{{ records|length }}</span></h2>
+    {% if status == "Active" and completed_records %}
+    <a href="#completed-repairs">Completed ({{ completed_records|length }}) {{ icon("arrow-right") }}</a>
+    {% elif status == "Completed" and active_records %}
+    <a href="#active-repairs">Active ({{ active_records|length }}) {{ icon("arrow-right") }}</a>
+    {% endif %}
+  </div>
+  {% if records %}
+  <div class="table-wrap"><table class="repair-table">
+    <thead><tr>
+      <th>Repair</th><th>Customer</th><th>Machine</th><th>Serial</th>
+      <th>Work order</th><th>Received</th><th>Stage</th><th data-sortable="false"></th>
+    </tr></thead>
+    <tbody>
+      {% for item in records %}
+      {% set detail = url_for('repair_detail', repair_id=item.id) %}
+      <tr class="clickable-row" data-repair-status="{{ status }}" data-row-link="{{ detail }}" tabindex="0" aria-label="Open repair {{ item.id }} for {{ item.customer or 'unknown customer' }}">
+        <td><a href="{{ detail }}">#{{ item.id }}</a></td>
+        <td><strong>{{ item.customer or "—" }}</strong></td>
+        <td>{{ item.manufacturer }} {{ item.model }}</td>
+        <td>{{ item.serial_number or "—" }}</td>
+        <td>{{ item.slip_number or "—" }}</td>
+        <td>{{ item.received_date|display_date or "—" }}</td>
+        <td><span class="repair-stage" data-stage="{{ item.repair_status }}">{{ item.repair_status or item.status }}</span></td>
+        <td>
+          <div class="repair-links">
+            <a href="{{ detail }}" aria-label="View repair {{ item.id }}">View</a>
+            {% if not read_only %}
+            <a href="{{ url_for('repair_form', repair_id=item.id) }}" aria-label="Edit repair {{ item.id }}" title="Edit repair">{{ icon('edit') }}</a>
+            {% if g.user.role == 'admin' %}
+            <form method="post" action="{{ url_for('delete_repair', repair_id=item.id) }}" data-confirm="Permanently delete repair #{{ item.id }} for {{ item.customer or 'unknown customer' }}?">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="text-button danger" type="submit" aria-label="Delete repair {{ item.id }}" title="Delete repair">{{ icon('trash') }}</button>
+            </form>
+            {% endif %}
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <p class="empty">
+    {% if filters_active %}No {{ status|lower }} repairs match these filters. <a href="{{ url_for('repairs') }}">Clear filters</a>
+    {% elif read_only %}No {{ status|lower }} repairs are assigned to you. Contact the repair desk if a job is missing.
+    {% elif status == "Active" %}No active repairs. <a href="{{ url_for('repair_form') }}">Start an intake</a> when a machine arrives.
+    {% else %}Repairs appear here when you set their record status to Completed.{% endif %}
+  </p>
+  {% endif %}
+</section>
+{% endmacro %}
+
+{% block content %}
+<div class="page-heading">
+  <div><p class="eyebrow">{{ "Assigned to you · Read only" if read_only else "Service history" }}</p><h1>Repairs</h1></div>
+  {% if not read_only %}<a class="button primary" href="{{ url_for('repair_form') }}">{{ icon('plus') }} New repair intake</a>{% endif %}
+</div>
+<form class="panel repair-filters" method="get">
+  <div class="repair-filter-top">
+    <label for="repair-search">Search repairs
+      <input id="repair-search" type="search" name="q" value="{{ query }}" maxlength="120" placeholder="Customer, work order, machine, serial, problem or notes">
+    </label>
+    <label for="repair-sort">Sort both lists
+      <select id="repair-sort" name="sort">
+        {% for value, label in sort_options %}
+        <option value="{{ value }}"{% if sort_key == value %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button class="button" type="submit">{{ icon("search") }} Apply filters</button>
+    <a class="button subtle" href="{{ url_for('repairs') }}">Clear</a>
+  </div>
+  <fieldset class="repair-options">
+    <legend class="sr-only">Filter by stage. Choose any combination.</legend>
+    {% for status in workflow_states %}
+    <label><input type="checkbox" name="status" value="{{ status }}"{% if status in selected_statuses %} checked{% endif %}>{{ status }}</label>
+    {% endfor %}
+  </fieldset>
+</form>
+{{ repair_list("Active", active_records) }}
+{{ repair_list("Completed", completed_records) }}
+{% endblock %}

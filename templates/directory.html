@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% from "ui.html" import icon %}
+{% block title %}People{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><p class="eyebrow">SHOP TEAM</p><h1>People</h1><p class="muted">Active BenchSlip accounts. Start a private conversation with any teammate.</p></div>
+  <a class="button primary" href="{{ url_for('messages') }}">{{ icon("message") }} Open messages{% if unread_messages %} ({{ unread_messages }} unread){% endif %}</a>
+</div>
+<div class="team-layout">
+<section class="panel">
+  <div class="section-heading"><h2>{{ icon("people") }} Accounts</h2><span class="muted">{{ records|length }} active</span></div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Username</th><th>Role</th><th>Message</th></tr></thead>
+    <tbody>{% for item in records %}
+      <tr>
+        <td>{{ item.username }}{% if item.id == g.user.id %} <span class="muted">(you)</span>{% endif %}</td>
+        <td>{{ item.role|title }}</td>
+        <td>{% if item.id != g.user.id %}
+          <form method="post" action="{{ url_for('start_direct_message', user_id=item.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="button" type="submit">Message</button>
+          </form>
+        {% else %}<span class="muted">—</span>{% endif %}</td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
+</section>
+{% if g.user.role == 'admin' %}
+<section class="panel">
+  <h2>{{ icon("plus") }} Create group chat</h2>
+  <p class="muted">Choose at least one teammate. You’ll be included automatically.</p>
+  {% set other_accounts = records|rejectattr('id', 'equalto', g.user.id)|list %}
+  {% if other_accounts %}
+  <form method="post" action="{{ url_for('create_group_conversation') }}" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>Group name<input name="title" maxlength="80" required></label>
+    <fieldset class="account-picker">
+      <legend>Group members</legend>
+      {% for item in other_accounts %}
+      <label class="checkbox-label"><input type="checkbox" name="participant_ids" value="{{ item.id }}"> {{ item.username }} <span class="muted">· {{ item.role|title }}</span></label>
+      {% endfor %}
+    </fieldset>
+    <div class="form-actions"><button class="button primary" type="submit">Create group chat</button></div>
+  </form>
+  {% else %}<p class="empty">Add another active account before creating a group chat.</p>{% endif %}
+</section>
+{% endif %}
+</div>
+{% endblock %}

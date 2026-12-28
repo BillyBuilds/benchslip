@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% from "ui.html" import icon, parts_tabs %}
+{% block title %}Parts inventory{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><p class="eyebrow">Parts management</p><h1>Parts inventory</h1></div>
+  {% if g.user.role == 'admin' %}
+  <a class="button primary" href="{{ url_for('inventory_form') }}">{{ icon("plus") }} Add inventory part</a>
+  {% endif %}
+</div>
+{{ parts_tabs(request.endpoint) }}
+<section class="panel">
+  <div class="section-heading">
+    <h2>{{ icon("box") }} Inventory catalog</h2>
+    <span class="muted">{{ inventory|length }} parts</span>
+  </div>
+  <form method="get" class="part-filters">
+    <label>Part number<input name="part_number" value="{{ filters.part_number }}" maxlength="200"></label>
+    <label>Part name<input name="part_name" value="{{ filters.part_name }}" maxlength="200"></label>
+    {% for key, label in [('brand', 'Brand'), ('machine', 'Machine')] %}
+    <label>{{ label }}
+      <input name="{{ key }}" value="{{ filters[key] }}" maxlength="200" list="inventory-{{ key }}s" placeholder="Type or choose" autocomplete="off">
+    </label>
+    <datalist id="inventory-{{ key }}s">
+      {% for value in filter_options[key] %}<option value="{{ value }}"></option>{% endfor %}
+    </datalist>
+    {% endfor %}
+    <div class="heading-actions">
+      <button class="button" type="submit">{{ icon("search") }} Apply filters</button>
+      <a class="button subtle" href="{{ url_for('parts_inventory') }}">Clear filters</a>
+    </div>
+  </form>
+  {% if inventory %}
+  <div class="table-wrap">
+    <table class="register">
+      <thead><tr>
+        <th>Part number</th><th>Part name</th><th>Brand</th><th>Machine / model</th>
+        <th>In stock</th><th>Cost</th><th>List</th><th>Supplier</th>
+      </tr></thead>
+      <tbody>
+        {% for item in inventory %}
+        {% set detail = url_for('inventory_detail', part_id=item.id) %}
+        <tr class="clickable-row" data-row-link="{{ detail }}" tabindex="0"
+            aria-label="Open inventory part {{ item.part_name or item.part_number or item.id }}">
+          <td>{{ item.part_number or "—" }}</td>
+          <td><a href="{{ detail }}">{{ item.part_name or ('Part #' ~ item.id) }}</a></td>
+          <td>{{ item.brand or "—" }}</td>
+          <td>{{ item.machine or "—" }}</td>
+          <td>{{ item.quantity_on_hand }}</td>
+          <td>${{ "%.2f"|format(item.our_cost) }}</td>
+          <td>${{ "%.2f"|format(item.list_price) }}</td>
+          <td>{{ item.supplier or "—" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">No parts found. {% if filters.values()|select|list %}Try a shorter search or clear the filters.{% elif g.user.role == 'admin' %}Add an inventory part to get started.{% else %}Ask an administrator to add parts to the catalog.{% endif %}</p>
+  {% endif %}
+</section>
+{% endblock %}

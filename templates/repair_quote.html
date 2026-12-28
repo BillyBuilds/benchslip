@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% from "ui.html" import icon %}
+{% block title %}Quote · Repair #{{ record.id }}{% endblock %}
+{% block content %}
+<div class="page-heading quote-actions">
+  <div><p class="eyebrow">CUSTOMER ESTIMATE · REPAIR #{{ record.id }}</p><h1>Repair quote</h1></div>
+  <div class="heading-actions">
+    <a class="button subtle" href="{{ url_for('repair_detail', repair_id=record.id) }}">{{ icon("arrow-left") }} Back to repair</a>
+    <a class="button" href="{{ url_for('completed_repair_spreadsheet', repair_id=record.id) }}">{{ icon("download") }} Download spreadsheet</a>
+    <button class="button" type="button" data-copy-sheet>{{ icon("clipboard") }} Copy for Google Sheets</button>
+    <button class="button primary" type="button" data-print-page>{{ icon("print") }} Print / Save PDF</button>
+  </div>
+</div>
+<textarea hidden data-sheet-clipboard-tsv>{{ sheet_clipboard_tsv }}</textarea>
+<textarea hidden data-sheet-clipboard-html>{{ sheet_clipboard_html }}</textarea>
+<p class="muted clipboard-status" data-sheet-copy-status aria-live="polite"></p>
+<section class="panel quote-sheet">
+  <div class="quote-brand">
+    <img src="{{ url_for('static', filename='benchslip-logo.png') }}" alt="BenchSlip">
+    <span>EQUIPMENT REPAIR DESK</span>
+  </div>
+  <div class="quote-title-row">
+    <div><p class="eyebrow">SERVICE ESTIMATE</p><h2>Repair quote</h2></div>
+    <dl class="quote-meta">
+      <div><dt>Work order</dt><dd>{{ record.slip_number or ("#" ~ record.id) }}</dd></div>
+      <div><dt>Date received</dt><dd>{{ record.received_date|display_date or "—" }}</dd></div>
+    </dl>
+  </div>
+  <section class="quote-block">
+    <h3>Customer</h3>
+    <p>{{ record.customer or "—" }}</p>
+  </section>
+  <section class="quote-block">
+    <h3>Machine</h3>
+    <dl class="quote-machine">
+      <div><dt>Type</dt><dd>{{ record.machine_type or "—" }}</dd></div>
+      <div><dt>Manufacturer</dt><dd>{{ record.manufacturer or "—" }}</dd></div>
+      <div><dt>Model</dt><dd>{{ record.model or "—" }}</dd></div>
+      <div><dt>Serial number</dt><dd>{{ record.serial_number or "—" }}</dd></div>
+    </dl>
+  </section>
+  <section class="quote-block">
+    <h3>Reported issue and findings</h3>
+    {% set issue_fields = [
+      ("Reported problem", "problem"),
+      ("Problem details", "problem_details"),
+      ("Intake notes", "notes"),
+      ("Special requests", "special_requests"),
+      ("Diagnosis", "diagnosis"),
+      ("Tests / readings", "tests"),
+      ("Findings", "findings"),
+      ("Recommendations", "recommendations")
+    ] %}
+    {% set issue_state = namespace(has_values=false) %}
+    {% for label, key in issue_fields %}
+      {% if record[key] %}{% set issue_state.has_values = true %}{% endif %}
+    {% endfor %}
+    {% if issue_state.has_values %}
+    <dl class="quote-issues">
+      {% for label, key in issue_fields %}
+        {% if record[key] %}<div><dt>{{ label }}</dt><dd>{{ record[key] }}</dd></div>{% endif %}
+      {% endfor %}
+    </dl>
+    {% else %}<p class="muted">No issue details have been entered.</p>{% endif %}
+  </section>
+  <section class="quote-block">
+    <div class="section-heading"><h3>Parts estimate</h3>{% if parts %}<span class="muted">{{ parts|length }} line item{{ "" if parts|length == 1 else "s" }}</span>{% endif %}</div>
+    {% if parts %}
+    <div class="table-wrap"><table class="quote-parts-table">
+      <thead><tr><th>Part number</th><th>Description</th><th>Qty</th><th>Our cost / unit</th><th>List / unit</th><th>Our cost</th><th>List total</th></tr></thead>
+      <tbody>{% for part in parts %}
+      <tr>
+        <td>{{ part.part_number or "—" }}</td><td>{{ part.part_name or "—" }}</td><td>{{ part.quantity }}</td>
+        <td>${{ "%.2f"|format(part.our_cost) }}</td><td>${{ "%.2f"|format(part.list_price) }}</td>
+        <td>${{ "%.2f"|format(part.line_cost) }}</td><td>${{ "%.2f"|format(part.line_list) }}</td>
+      </tr>
+      {% endfor %}</tbody>
+    </table></div>
+    <div class="quote-totals">
+      <div><span>Total our cost (parts)</span><strong>${{ "%.2f"|format(total_cost) }}</strong></div>
+      <div><span>Total list price (parts)</span><strong>${{ "%.2f"|format(total_list) }}</strong></div>
+    </div>
+    {% else %}<p class="muted">No parts have been added to this repair yet.</p>{% endif %}
+  </section>
+  <section class="quote-block quote-labor">
+    <h3>Estimated labor</h3>
+    <p>{% if labor.charge is not none %}{{ record.labor_hours }} hours × ${{ "{:,.2f}".format(labor.rate) }}/hr = ${{ "{:,.2f}".format(labor.charge) }}{% elif record.labor_hours %}{{ record.labor_hours }} hours{% else %}Not estimated{% endif %}</p>
+    <span class="muted">Labor is not included in the parts totals.</span>
+  </section>
+  <p class="quote-disclaimer">This estimate is based on the information and parts currently recorded for this repair.</p>
+</section>
+{% endblock %}

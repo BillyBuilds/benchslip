@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% from "ui.html" import icon %}
+{# A failed new intake returns form values in record too. The route still identifies the action. #}
+{% set repair_id = request.view_args.get('repair_id') %}
+{% set back_url = url_for('repair_detail', repair_id=repair_id) if repair_id else url_for('repairs') %}
+{% block title %}{{ "Edit repair #" ~ repair_id if repair_id else "New repair" }}{% endblock %}
+
+{% macro field(name, label, kind="text", wide=false) %}
+  {% set required = name in ("customer", "manufacturer", "model") %}
+  <label{% if wide %} class="wide"{% endif %}>
+    <span>{{ label }}{% if required %} <span class="required-mark" aria-hidden="true">*</span>{% endif %}</span>
+    {% if kind == "textarea" %}
+    <textarea name="{{ name }}" rows="3" maxlength="5000">{{ record[name] if record else "" }}</textarea>
+    {% else %}
+    <input type="{{ kind }}" name="{{ name }}" value="{{ record[name] if record else '' }}"{% if required %} required{% endif %} maxlength="200">
+    {% endif %}
+  </label>
+{% endmacro %}
+
+{% macro part_row(part) %}
+<tr>
+  <td><input name="part_part_number" value="{{ part.part_number }}" maxlength="200" aria-label="Part number"></td>
+  <td><input name="part_part_name" value="{{ part.part_name }}" maxlength="200" aria-label="Part name"></td>
+  <td><input name="part_quantity" placeholder="1" value="{{ part.quantity }}" type="number" min="1" max="999999" step="1" aria-label="Quantity"></td>
+  <td><input name="part_our_cost" value="{{ part.our_cost }}" type="number" min="0" step="0.01" aria-label="Our cost"></td>
+  <td><input name="part_list_price" value="{{ part.list_price }}" type="number" min="0" step="0.01" aria-label="List price"></td>
+  <td><button class="text-button danger" type="button" data-remove-part aria-label="Remove this part">Remove</button></td>
+</tr>
+{% endmacro %}
+
+{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">Service record{% if repair_id %} · #{{ repair_id }}{% endif %}</p>
+    <h1>{{ "Edit repair" if repair_id else "New repair intake" }}</h1>
+  </div>
+  <a class="button subtle" href="{{ back_url }}">{{ icon("arrow-left") }} Back to {{ "repair" if repair_id else "repairs" }}</a>
+</div>
+
+<form method="post" class="record-form repair-editor">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <nav class="repair-jumps" aria-label="Repair form sections">
+    <a href="#intake">Intake</a>
+    <a href="#included">Accessories</a>
+    <a href="#work">Work</a>
+    <a href="#parts">Parts</a>
+    <a href="#schedule">Status</a>
+  </nav>
+
+  <div class="repair-sections">
+    <section class="panel" id="intake">
+      <div class="section-heading">
+        <h2 class="repair-heading">{{ icon("clipboard") }} Customer and machine</h2>
+        <span class="muted small"><span class="required-mark">*</span> Required</span>
+      </div>
+      <div class="intake-grid">
+        {{ field("customer", "Customer") }}
+        {{ field("slip_number", "Work order / slip number") }}
+        {{ field("received_date", "Received date", "date") }}
+        {{ field("machine_type", "Machine type") }}
+        {{ field("manufacturer", "Manufacturer") }}
+        {{ field("model", "Model") }}
+        {{ field("serial_number", "Serial number") }}
+        {{ field("problem", "Reported problem", "textarea", wide=true) }}
+      </div>
+      <fieldset class="repair-options">
+        <legend>Salesman <span class="muted">Choose who can see this repair.</span></legend>
+        {% for name in salesmen %}
+        <label><input type="checkbox" name="salesmen" value="{{ name }}"{% if name in selected_salesmen %} checked{% endif %}>{{ name }}</label>
+        {% endfor %}
+      </fieldset>
+    </section>
+
+    <section class="panel" id="included">
+      <h2 class="repair-heading">{{ icon("machine") }} What came in with it</h2>
+      <div class="form-grid">
+        {{ field("charger", "Charger included") }}
+        {{ field("squeegee", "Squeegee included") }}
+        {{ field("notes", "Intake notes", "textarea", wide=true) }}
+      </div>
+    </section>
+
+    <section class="panel" id="work">
+      <h2 class="repair-heading">{{ icon("wrench") }} Work and return</h2>
+      <div class="form-grid">
+        {{ field("diagnosis", "Diagnosis", "textarea") }}
+        {{ field("recommendations", "Recommendations", "textarea") }}
+        {{ field("repairs_performed", "Repairs performed", "textarea", wide=true) }}
+        {{ field("final_test", "Final test", "textarea") }}
+        {{ field("return_notes", "Return notes", "textarea") }}
+      </div>
+    </section>
+
+    <section class="panel" id="parts">
+      <div class="section-heading">
+        <h2 class="repair-heading">{{ icon("box") }} Parts and pricing</h2>
+        <button class="button compact" type="button" data-add-part>{{ icon("plus") }} Add part</button>
+      </div>
+      <p class="muted">Saving deducts matching part numbers from inventory. Changing quantities adjusts that deduction.</p>
+      <div class="table-wrap"><table class="parts-table">
+        <thead><tr><th>Part no.</th><th>Part name</th><th>Qty</th><th>Our cost</th><th>List price</th><th data-sortable="false"></th></tr></thead>
+        <tbody data-parts-body>
+          {% for part in parts or [{}] %}{{ part_row(part) }}{% endfor %}
+        </tbody>
+      </table></div>
+      <p class="parts-total" data-parts-total>Total our cost: $0.00 · Total list price: $0.00</p>
+    </section>
+  </div>
+
+  <aside class="panel repair-settings" id="schedule">
+    <div class="repair-fields">
+      <h2 class="repair-heading">{{ icon("calendar") }} Status and schedule</h2>
+      <label>Record status<select name="status">
+        {% for option in ["Active", "Completed"] %}<option{% if record and record.status == option %} selected{% endif %}>{{ option }}</option>{% endfor %}
+      </select></label>
+      <label>Workflow stage<select name="repair_status">
+        {% for option in states %}<option{% if record and record.repair_status == option %} selected{% endif %}>{{ option }}</option>{% endfor %}
+      </select></label>
+      {{ field("follow_up_date", "Follow-up date", "date") }}
+      {{ field("completed_date", "Completed date", "date") }}
+      <label>Estimated labor (hours)
+        <input name="labor_hours" type="number" min="0" max="9999.99" step="0.01" value="{{ record.labor_hours if record else '' }}" inputmode="decimal">
+        <span class="muted">Quotes and reports use the labor rate on the Customers page.</span>
+      </label>
+    </div>
+    <div class="form-actions">
+      <a class="button subtle" href="{{ back_url }}">Cancel</a>
+      <button class="button primary" type="submit">{{ icon("check") }} Save repair</button>
+    </div>
+  </aside>
+</form>
+<template id="part-row-template">{{ part_row({}) }}</template>
+{% endblock %}

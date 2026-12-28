@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% from "ui.html" import icon, files %}
+{% block title %}Manuals · {{ machine.manufacturer }} {{ machine.model }}{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><p class="eyebrow">MACHINE LIBRARY</p><h1>{{ machine.manufacturer }} {{ machine.model }}</h1><p class="muted">{{ machine.machine_type }}{% if machine.serial_number %} · S/N {{ machine.serial_number }}{% endif %}</p></div>
+  <div class="heading-actions">
+    <a class="button subtle" href="{{ url_for('machines') }}">{{ icon("arrow-left") }} Back to machines</a>
+    <a class="button" href="{{ url_for('machine_form', machine_id=machine.id) }}">{{ icon("edit") }} Edit machine</a>
+  </div>
+</div>
+<section class="panel">
+  <div class="section-heading"><h2>{{ icon("book") }} Attached manuals</h2><span class="muted">{{ manuals|length }} total</span></div>
+  {% if manuals %}
+  <div class="table-wrap"><table class="register">
+    <thead><tr><th>Document type</th><th>Title</th><th>Original filename</th><th>Added</th><th data-sortable="false">Open</th><th data-sortable="false">Manage</th></tr></thead>
+    <tbody>{% for manual in manuals %}
+      <tr>
+        <td>{{ manual.document_type }}</td><td>{{ manual.title }}</td>
+        <td>{{ manual.original_filename }}</td><td>{{ manual.added_at|display_datetime }}</td>
+        <td><a href="{{ url_for('view_manual', manual_id=manual.id) }}">View PDF</a> · <a href="{{ url_for('download_manual', manual_id=manual.id) }}">Download</a></td>
+        <td class="manual-actions">
+          <details><summary>Edit details</summary>
+            <form method="post" action="{{ url_for('edit_manual', manual_id=manual.id) }}" class="manual-edit">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <label>Title<input name="title" value="{{ manual.title }}" maxlength="240" required></label>
+              <label>Type<select name="document_type">
+                {% if manual.document_type not in document_types %}<option selected>{{ manual.document_type }}</option>{% endif %}
+                {% for option in document_types %}<option {% if manual.document_type == option %}selected{% endif %}>{{ option }}</option>{% endfor %}
+              </select></label>
+              <button class="button" type="submit">Save</button>
+            </form>
+          </details>
+          <form method="post" action="{{ url_for('delete_manual', manual_id=manual.id) }}" data-confirm="Remove this manual and its saved BenchSlip PDF copy?">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="text-button danger" type="submit">Remove</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="empty">Attach a PDF below to make the first manual searchable.</p>{% endif %}
+</section>
+
+<div class="settings-grid">
+<section class="panel">
+  <h2>{{ icon("file") }} Attach a PDF manual</h2>
+  <p class="muted">PDFs up to 50 MB are copied into BenchSlip storage. Your original file is unchanged.</p>
+  <form method="post" enctype="multipart/form-data" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>PDF file<input type="file" name="manual" accept="application/pdf,.pdf" required></label>
+    <label>Title<input name="title" maxlength="240" placeholder="Defaults to the filename"></label>
+    <label>Document type<select name="document_type">{% for option in document_types %}<option>{{ option }}</option>{% endfor %}</select></label>
+    <button class="button primary" type="submit">Attach PDF</button>
+  </form>
+</section>
+<section class="panel">
+  <h2>{{ icon("paperclip") }} Add photos or files</h2>
+  <p class="muted">Add photos, spec sheets, or supporting PDFs. PDF, JPEG, PNG, GIF, and WebP files up to 20 MB each; up to 5 files per upload.</p>
+  <form method="post" action="{{ url_for('upload_machine_attachments', machine_id=machine.id) }}" enctype="multipart/form-data" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>Photos or PDFs<input type="file" name="attachments" accept="application/pdf,image/jpeg,image/png,image/gif,image/webp,.pdf,.jpg,.jpeg,.png,.gif,.webp" multiple required></label>
+    <label>Caption (optional)<input name="caption" maxlength="240"></label>
+    <button class="button" type="submit">Add files</button>
+  </form>
+</section>
+</div>
+<section class="panel">
+  <div class="section-heading"><h2>{{ icon("machine") }} Machine baseline files</h2><span class="muted">{{ attachments|length }} files</span></div>
+  {% if attachments %}
+  {{ files(attachments, csrf_token) }}
+  {% else %}<p class="empty">No baseline files have been added yet.</p>{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "ui.html" import icon %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+<section class="auth-card">
+  <p class="eyebrow">BENCHSLIP REPAIR DESK</p>
+  <h1>Sign in</h1>
+  <p class="muted">Use your BenchSlip account to open the repair desk.</p>
+  <form method="post" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>Username<input name="username" autocomplete="username" required maxlength="64" autofocus></label>
+    <label>Password<input type="password" name="password" autocomplete="current-password" required maxlength="1024"></label>
+    <button class="button primary" type="submit">Sign in {{ icon("arrow-right") }}</button>
+  </form>
+</section>
+{% endblock %}

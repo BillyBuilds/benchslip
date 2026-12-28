@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from 'ui.html' import icon %}
+{% block title %}{{ code }}{% endblock %}
+{% block content %}
+<section class="panel error-card">
+  <p class="eyebrow">Request {{ code }}</p>
+  {% if code == 404 %}
+  <h1>Page not found</h1>
+  <p>Check the address or search for the record again. It may have been removed.</p>
+  {% elif code == 403 %}
+  <h1>Access restricted</h1>
+  <p>Open the right copy of BenchSlip and check your account. Ask an administrator if you need access.</p>
+  {% elif code == 413 %}
+  <h1>Upload too large</h1>
+  <p>Choose a smaller file or upload fewer files at a time. Check the size limit on the upload form.</p>
+  {% else %}
+  <h1>Couldn’t complete the request</h1>
+  <p>{{ message }}</p>
+  <p>Reopen the page, check your entries and try again.</p>
+  {% endif %}
+  <a class="button" href="{{ url_for('repairs' if g.user.app_view == 'salesman' else 'dashboard') if g.user else url_for('login') }}">{{ icon("arrow-left") }} Return to BenchSlip</a>
+</section>
+{% endblock %}

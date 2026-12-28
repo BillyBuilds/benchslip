@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "ui.html" import icon %}
+{% block title %}Initial admin setup{% endblock %}
+{% block content %}
+<section class="auth-card">
+  <p class="eyebrow">ONE-TIME SETUP</p>
+  <h1>Create the first admin</h1>
+  <p class="muted">Enter the private setup token configured on the server and choose your administrator sign-in. This page closes after an admin account is created.</p>
+  <form method="post" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>Server setup token<input type="password" name="bootstrap_token" autocomplete="off" required></label>
+    <label>Admin username<input name="username" autocomplete="username" required maxlength="64" pattern="[A-Za-z0-9_.\-]{3,64}" title="Use 3 to 64 letters, numbers, underscores, dots or hyphens."></label>
+    <label>New password <span class="muted">14+ characters, with letters and numbers</span><input type="password" name="password" autocomplete="new-password" required minlength="14" maxlength="1024"></label>
+    <button class="button primary" type="submit">Create admin account {{ icon("arrow-right") }}</button>
+  </form>
+</section>
+{% endblock %}

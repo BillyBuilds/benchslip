@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% from "ui.html" import icon %}
+{% block title %}User accounts{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">ADMINISTRATION</p><h1>User accounts</h1></div><a class="button" href="#create">{{ icon("plus") }} New account</a></div>
+<section class="panel">
+  <h2>{{ icon("people") }} Existing accounts</h2>
+  <div class="table-wrap"><table class="register">
+    <thead><tr><th>Username</th><th>Role</th><th>App version</th><th>Created</th><th>Status</th><th></th></tr></thead>
+    <tbody>{% for item in records %}
+      <tr><td>{{ item.username }}</td><td>{{ item.role }}</td>
+        <td>
+          {% if item.id == g.user.id %}
+          <span>Repair centre</span> <span class="muted">Current account</span>
+          {% else %}
+          <form method="post" action="{{ url_for('set_user_app_view', user_id=item.id) }}" class="app-view-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <select name="app_view" aria-label="App version for {{ item.username }}">
+              <option value="repair_center"{% if item.app_view != 'salesman' %} selected{% endif %}>Repair centre</option>
+              <option value="salesman"{% if item.app_view == 'salesman' %} selected{% endif %}>Salesman</option>
+            </select>
+            <select name="salesman" aria-label="Salesman for {{ item.username }}">
+              <option value="">—</option>
+              {% for name in salesmen %}<option value="{{ name }}"{% if item.salesman == name %} selected{% endif %}>{{ name }}</option>{% endfor %}
+            </select>
+            <button class="text-button" type="submit">Save</button>
+          </form>
+          {% endif %}
+        </td>
+        <td>{{ item.created_at|display_datetime }}</td>
+        <td>{{ "Active" if item.active else "Disabled" }}</td><td><div class="account-actions">
+          {% if item.id != g.user.id %}
+          <form method="post" action="{{ url_for('toggle_user', user_id=item.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="text-button" type="submit">{{ "Disable" if item.active else "Enable" }}</button>
+          </form>
+          <form method="post" action="{{ url_for('remove_user', user_id=item.id) }}" data-confirm="Permanently remove {{ item.username }}? The account will lose access immediately. Existing history will be kept under Former user.">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="text-button danger" type="submit">Remove</button>
+          </form>
+          {% else %}<span class="muted">Current account</span>{% endif %}
+        </div></td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
+</section>
+<section class="panel account-panel" id="create">
+  <h2>{{ icon("plus") }} Create account</h2>
+  <p class="muted">Only administrators can create accounts. Share each password with its owner using a separate secure channel.</p>
+  <form method="post" action="{{ url_for('create_user') }}" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>Username<input name="username" required minlength="3" maxlength="64" pattern="[A-Za-z0-9_.\-]{3,64}" title="Use 3 to 64 letters, numbers, underscores, dots or hyphens."></label>
+    <label>Temporary password<input type="password" name="password" autocomplete="new-password" required minlength="14" maxlength="1024"><span class="muted">14+ characters, letters and numbers</span></label>
+    <label>Role<select name="role"><option value="member">Member</option><option value="admin">Admin</option></select></label>
+    <label>App version<select name="app_view" data-app-view>
+      <option value="repair_center">Repair centre (full app)</option>
+      <option value="salesman">Salesman</option>
+    </select><span class="muted">Salesman accounts see only their own repairs, read-only.</span></label>
+    <label>Salesman<select name="salesman">
+      <option value="">—</option>
+      {% for name in salesmen %}<option value="{{ name }}">{{ name }}</option>{% endfor %}
+    </select><span class="muted">Required when the app version is Salesman.</span></label>
+    <div class="form-actions"><button class="button primary" type="submit">Create account</button></div>
+  </form>
+</section>
+{% if fresh_instance %}
+<section class="panel danger-panel">
+  <h2>Reset fresh-instance data</h2>
+  <p class="muted">This permanently removes all fresh-instance repairs, customers, machines, messages, manuals, attachments, and other records. User accounts are kept. This does not affect the main BenchSlip database.</p>
+  <form method="post" action="{{ url_for('clear_fresh_data') }}" data-confirm="Permanently clear all data and uploaded files in this fresh instance? User accounts will be kept. The main BenchSlip database will not be changed.">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="button danger" type="submit">Clear fresh-instance data</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

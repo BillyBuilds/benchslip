@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "ui.html" import icon, parts_tabs %}
+{% block title %}Price list PDFs{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">PARTS MANAGEMENT</p><h1>Price list PDFs</h1></div>{% if g.user.role == 'admin' %}<a class="button" href="#upload">{{ icon("plus") }} Add price list</a>{% endif %}</div>
+{{ parts_tabs(request.endpoint) }}
+<section class="panel">
+  <div class="section-heading"><h2>{{ icon("file") }} Brand price lists</h2><span class="muted">{{ price_lists|length }} PDF{{ '' if price_lists|length == 1 else 's' }}</span></div>
+  <form method="get" class="search">
+    <label class="sr-only" for="price-list-search">Search price lists</label>
+    <input id="price-list-search" name="q" value="{{ search }}" maxlength="200" placeholder="Search by brand, list name, or filename">
+    <button class="button" type="submit">Search</button>
+    {% if search %}<a class="button subtle" href="{{ url_for('inventory_price_lists') }}">Clear</a>{% endif %}
+  </form>
+  {% if price_lists %}
+  <div class="table-wrap"><table class="register">
+    <thead><tr><th>Brand</th><th>Price list</th><th>Uploaded</th><th>Size</th><th>Actions</th></tr></thead>
+    <tbody>
+    {% for price_list in price_lists %}
+      <tr>
+        <td><span class="badge">{{ price_list.brand }}</span></td>
+        <td><a href="{{ url_for('view_inventory_price_list', price_list_id=price_list.id) }}" target="_blank" rel="noopener">{{ price_list.title }}</a><br><span class="muted small">{{ price_list.original_filename }}</span></td>
+        <td>{{ price_list.created_at|display_datetime }}</td>
+        <td>{{ "%.1f"|format(price_list.size_bytes / 1024) }} KB</td>
+        <td><div class="attachment-actions">
+          <a href="{{ url_for('view_inventory_price_list', price_list_id=price_list.id) }}" target="_blank" rel="noopener">Open</a>
+          <a href="{{ url_for('download_inventory_price_list', price_list_id=price_list.id) }}">Download</a>
+          {% if g.user.role == 'admin' %}<form method="post" action="{{ url_for('delete_inventory_price_list', price_list_id=price_list.id) }}" data-confirm="Remove this price list PDF?">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="text-button danger" type="submit">Remove</button>
+          </form>{% endif %}
+        </div></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="empty">{% if search %}No price lists match your search.{% else %}No price list PDFs have been uploaded yet.{% endif %}</p>{% endif %}
+</section>
+
+{% if g.user.role == 'admin' %}
+<section class="panel" id="upload">
+  <h2>Upload a brand price list</h2>
+  <p class="muted">Keep vendor pricing here when a machine or part is not yet in the inventory catalog. PDF files may be up to 20 MB.</p>
+  <form method="post" action="{{ url_for('upload_inventory_price_list') }}" enctype="multipart/form-data" class="price-list-upload">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>Brand<input name="brand" maxlength="200" placeholder="e.g. Tidewell" required></label>
+    <label>List name<input name="title" maxlength="240" placeholder="e.g. 2026 Parts Price List"></label>
+    <label>Price list PDF<input type="file" name="price_list" accept="application/pdf,.pdf" required></label>
+    <button class="button primary" type="submit">Upload PDF</button>
+  </form>
+</section>
+{% endif %}
+
+{% endblock %}

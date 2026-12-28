@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% from "ui.html" import icon %}
+{% block title %}{{ title }} · Messages{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><p class="eyebrow">PRIVATE {{ "GROUP CHAT" if conversation.kind == "group" else "MESSAGE" }}</p><h1>{{ title }}</h1>
+    {% if can_send %}<p class="muted">With {{ participants|map(attribute='username')|join(', ') }}</p>
+    {% else %}<p class="muted">This conversation is closed because the other account was removed.</p>{% endif %}
+  </div>
+  <a class="button" href="{{ url_for('messages') }}">{{ icon("arrow-left") }} Back to messages</a>
+</div>
+<section class="panel message-thread" aria-label="Conversation messages">
+  {% if messages %}
+    {% for message in messages %}
+    <article class="message {% if message.sender_id == g.user.id %}message-own{% endif %}">
+      <div class="message-meta">
+        <strong>{{ "You" if message.sender_id == g.user.id else message.sender_name }}</strong><time>{{ message.created_at|display_datetime }}</time>
+        <form method="post" action="{{ url_for('hide_message', conversation_id=conversation.id, message_id=message.id) }}" data-confirm="Delete this message from your inbox? Other participants will still see it.">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="text-button danger" type="submit" aria-label="Delete this message from your inbox">Delete</button>
+        </form>
+      </div>
+      <p>{{ message.body }}</p>
+      {% if message.sender_id == g.user.id and message.confirmed_by %}
+      <p class="read-receipt">Read confirmed by {{ message.confirmed_by|join(', ') }}</p>
+      {% endif %}
+      {% if message.attachments %}
+      <div class="message-attachments">
+        {% for attachment in message.attachments %}
+          {% if attachment.mime_type.startswith("image/") %}
+          <a href="{{ url_for('view_attachment', attachment_id=attachment.id) }}" target="_blank" rel="noopener">
+            <img class="message-thumbnail" src="{{ url_for('view_attachment', attachment_id=attachment.id) }}" alt="{{ attachment.original_filename }}">
+          </a>
+          {% endif %}
+          <div class="attachment-actions">
+            <a href="{{ url_for('view_attachment', attachment_id=attachment.id) }}" target="_blank" rel="noopener">{{ attachment.original_filename }}</a>
+            <a href="{{ url_for('download_attachment', attachment_id=attachment.id) }}">Download</a>
+            {% if attachment.uploaded_by == g.user.id or g.user.role == 'admin' %}
+            <form method="post" action="{{ url_for('delete_attachment', attachment_id=attachment.id) }}" data-confirm="Remove this message attachment?">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="text-button danger" type="submit">Remove</button>
+            </form>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </article>
+    {% endfor %}
+  {% else %}<p class="empty">No messages yet. Send the first message below.</p>{% endif %}
+</section>
+{% if pending_confirmations %}
+<section class="panel read-confirm-panel">
+  <p class="muted">After you have read the messages, confirm so the sender{% if conversation.kind == 'group' %}s{% endif %} know{% if conversation.kind != 'group' %}s{% endif %}.</p>
+  <form method="post" action="{{ url_for('confirm_conversation_read', conversation_id=conversation.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="button primary" type="submit">Confirm read</button>
+  </form>
+</section>
+{% endif %}
+{% if can_send %}<section class="panel">
+  <form method="post" action="{{ url_for('conversation', conversation_id=conversation.id) }}" class="message-compose" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="message-body">Write a message <span class="muted">Send text, files or both.</span></label>
+    <textarea id="message-body" name="body" rows="3" maxlength="5000"></textarea>
+    <label>Attach photos or PDFs<input type="file" name="attachments" accept="application/pdf,image/jpeg,image/png,image/gif,image/webp,.pdf,.jpg,.jpeg,.png,.gif,.webp" multiple></label>
+    <div class="form-actions"><span class="muted small">Up to 5,000 characters and 5 files of 20 MB each.</span><button class="button primary" type="submit">Send {{ icon("arrow-right") }}</button></div>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

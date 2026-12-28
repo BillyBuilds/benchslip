@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "ui.html" import icon %}
+{% block title %}{{ manual.title }} · PDF Manual{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><p class="eyebrow">MACHINE LIBRARY · PDF VIEWER</p><h1>{{ manual.title }}</h1><p class="muted">{{ manual.original_filename }}</p></div>
+  <div class="heading-actions">
+    <a class="button" href="{{ url_for('machine_manuals', machine_id=manual.machine_id) }}">{{ icon("arrow-left") }} Back to manuals</a>
+    <a class="button primary" href="{{ url_for('download_manual', manual_id=manual.id) }}">{{ icon("download") }} Download PDF</a>
+  </div>
+</div>
+<section class="panel pdf-viewer-panel">
+  <iframe
+    class="pdf-viewer"
+    src="{{ url_for('manual_pdf_content', manual_id=manual.id) }}"
+    title="PDF manual: {{ manual.title }}"
+  ></iframe>
+</section>
+{% endblock %}

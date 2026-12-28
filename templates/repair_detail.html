@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% from "ui.html" import icon, files %}
+{% block title %}Repair #{{ record.id }}{% endblock %}
+{% set read_only = g.user.app_view == 'salesman' %}
+{% set edit_url = url_for('repair_form', repair_id=record.id) %}
+{% set next_steps = {
+  "Diagnosing": "Record the diagnosis and prepare an estimate.",
+  "Needs approval from customer": "Confirm approval with the customer before ordering parts.",
+  "Parts ready for order": "Place the parts order and set a follow-up date.",
+  "Parts on way": "Check delivery and confirm the parts have arrived.",
+  "On the workbench": "Finish the repair and record the final test.",
+  "OK to return": "Arrange pickup and mark the repair completed after handoff."
+} %}
+
+{% macro notes(fields) %}
+<dl class="repair-notes">
+  {% for label, key in fields if record[key] %}
+  <div><dt>{{ label }}</dt><dd>{{ record[key] }}</dd></div>
+  {% endfor %}
+</dl>
+{% endmacro %}
+
+{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">Repair #{{ record.id }} · {{ record.status }}{% if read_only %} · Read only{% endif %}</p>
+    <h1>{{ (record.manufacturer ~ " " ~ record.model)|trim or record.machine_type or "Machine not recorded" }}</h1>
+  </div>
+  <div class="heading-actions">
+    {% if customer_id and not read_only %}
+    <a class="button subtle" href="{{ url_for('customer_detail', customer_id=customer_id) }}">{{ icon('arrow-left') }} Back to customer</a>
+    {% else %}
+    <a class="button subtle" href="{{ url_for('repairs') }}">{{ icon('arrow-left') }} Back to repairs</a>
+    {% endif %}
+    {% if record.repair_status == "OK to return" %}
+    <a class="button" href="{{ url_for('completed_repair_report', repair_id=record.id) }}">{{ icon('file') }} Export repair report</a>
+    {% else %}
+    <a class="button" href="{{ url_for('repair_quote', repair_id=record.id) }}">{{ icon('file') }} Build quote</a>
+    {% endif %}
+    {% if not read_only %}<a class="button primary" href="{{ edit_url }}">{{ icon('edit') }} Edit repair</a>{% endif %}
+  </div>
+</div>
+<section class="panel repair-summary" aria-label="Repair overview">
+  <dl class="repair-specs">
+    <div><dt>Customer</dt><dd>{% if history_id %}<a href="{{ url_for('customer_detail', customer_id=history_id) }}">{{ record.customer }}</a>{% else %}{{ record.customer or "—" }}{% endif %}</dd></div>
+    <div><dt>Machine type</dt><dd>{{ record.machine_type or "—" }}</dd></div>
+    <div><dt>Serial number</dt><dd>{{ record.serial_number or "—" }}</dd></div>
+    <div><dt>Work order</dt><dd>{{ record.slip_number or "—" }}</dd></div>
+    <div><dt>Received</dt><dd>{{ record.received_date|display_date or "—" }}</dd></div>
+    <div><dt>Est. labor</dt><dd>{{ record.labor_hours ~ " hr" if record.labor_hours else "—" }}</dd></div>
+  </dl>
+  {% if workflow_index is not none %}
+  <ol class="workflow-progress" aria-label="Repair workflow progress">
+    {% for state in workflow_states %}
+    <li class="workflow-step{% if loop.index0 < workflow_index %} is-complete{% elif loop.index0 == workflow_index %} is-current{% endif %}"{% if loop.index0 == workflow_index %} aria-current="step"{% endif %}>
+      <span class="step-marker" aria-hidden="true">{% if loop.index0 < workflow_index %}{{ icon("check") }}{% else %}{{ loop.index }}{% endif %}</span>
+      <span class="workflow-step-label">{{ state }}</span>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}<p>Stage · {{ record.repair_status or "Not set" }}</p>{% endif %}
+  <div class="repair-next">
+    {% if record.status == "Completed" %}
+    <strong>{{ icon("check") }} Completed</strong>
+    <span>{{ record.completed_date|display_date or "No completion date recorded" }}</span>
+    {% else %}
+    <strong>{{ icon("arrow-right") }} Next step</strong>
+    <span>{{ next_steps.get(record.repair_status, "Check the current stage with the repair desk.") }}</span>
+    {% if record.completed_date %}<span>Completed {{ record.completed_date|display_date }}</span>{% endif %}
+    {% endif %}
+    {% if record.follow_up_date %}<span class="repair-follow-up{% if overdue %} overdue{% endif %}">{{ icon("calendar") }} {{ "Follow-up overdue" if overdue else "Follow up" }} {{ record.follow_up_date|display_date }}</span>{% endif %}
+  </div>
+</section>
+
+<div class="repair-breakdown">
+  <section class="panel">
+    <h2 class="repair-heading">{{ icon("clipboard") }} Reported problem</h2>
+    <p class="repair-problem">{{ record.problem or record.problem_details or "No problem recorded." }}</p>
+    {% if record.problem and record.problem_details %}{{ notes([("Problem details", "problem_details")]) }}{% endif %}
+    {{ notes([("Special requests", "special_requests"), ("Diagnosis", "diagnosis"), ("Recommendations", "recommendations")]) }}
+  </section>
+  <section class="panel">
+    <div class="section-heading">
+      <h2 class="repair-heading">{{ icon("box") }} Parts and pricing</h2>
+      {% if not read_only %}<a href="{{ edit_url }}#parts">{{ "Edit" if parts else "Add" }} parts</a>{% endif %}
+    </div>
+    {% if parts %}
+    <div class="table-wrap"><table class="repair-pricing">
+      <thead><tr><th>Part no.</th><th>Part name</th><th>Qty</th><th>Our cost</th><th>List price</th></tr></thead>
+      <tbody>{% for part in parts %}
+      <tr>
+        <td>{{ part.part_number or "—" }}</td><td>{{ part.part_name or "—" }}</td><td>{{ part.quantity }}</td>
+        <td>${{ "%.2f"|format(part.our_cost) }}</td><td>${{ "%.2f"|format(part.list_price) }}</td>
+      </tr>
+      {% endfor %}</tbody>
+    </table></div>
+    <div class="repair-totals">
+      <span>Total our cost (parts) <strong>${{ "%.2f"|format(total_cost) }}</strong></span>
+      <span>Total list price (parts) <strong>${{ "%.2f"|format(total_list) }}</strong></span>
+    </div>
+    {% else %}<p class="empty">No priced parts recorded for this repair.</p>{% endif %}
+    {% if record.parts_used %}{{ notes([("Parts used", "parts_used")]) }}{% endif %}
+  </section>
+</div>
+
+{% set work = [("Tests / readings", "tests"), ("Findings", "findings"), ("Repairs performed", "repairs_performed"), ("Final test", "final_test"), ("Return notes", "return_notes")] %}
+{% set intake = [("Charger included", "charger"), ("Squeegee included", "squeegee"), ("Parts included", "parts_included"), ("Accessories included", "accessories_included"), ("Intake notes", "notes")] %}
+{% for title, symbol, fields in [("Work and return", "wrench", work), ("Intake notes and accessories", "machine", intake)] %}
+  {% set section = namespace(visible=false) %}
+  {% for label, key in fields if record[key] %}{% set section.visible = true %}{% endfor %}
+  {% if section.visible %}
+  <section class="panel repair-history">
+    <h2 class="repair-heading">{{ icon(symbol) }} {{ title }}</h2>
+    {{ notes(fields) }}
+  </section>
+  {% endif %}
+{% endfor %}
+
+<section class="panel" id="files">
+  <div class="section-heading">
+    <h2 class="repair-heading">{{ icon("paperclip") }} Repair photos and files</h2>
+    <span class="muted">{{ attachments|length }} attached</span>
+  </div>
+  {% if not read_only %}
+  <form method="post" action="{{ url_for('upload_repair_attachments', repair_id=record.id) }}" enctype="multipart/form-data" class="manual-upload">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>Photos or PDFs<input type="file" name="attachments" accept="application/pdf,image/jpeg,image/png,image/gif,image/webp,.pdf,.jpg,.jpeg,.png,.gif,.webp" multiple required></label>
+    <label>Caption (optional)<input name="caption" maxlength="240"></label>
+    <button class="button primary" type="submit">Attach files</button>
+  </form>
+  <p class="muted small">Choose up to 5 files, 20 MB each.</p>
+  {% elif not attachments %}
+  <p class="muted">No photos or files have been attached to this repair yet.</p>
+  {% endif %}
+  {% if attachments %}{{ files(attachments, csrf_token, not read_only) }}{% endif %}
+</section>
+{% if record.created_at %}<p class="muted small">Record created {{ record.created_at|display_datetime }}</p>{% endif %}
+{% endblock %}

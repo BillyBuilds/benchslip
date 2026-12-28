@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "ui.html" import icon %}
+{% set machine_id = request.view_args.get('machine_id') %}
+{% block title %}{{ "Edit machine" if machine_id else "Add machine" }}{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><p class="eyebrow">REFERENCE CATALOG</p><h1>{{ "Edit machine" if machine_id else "Add machine" }}</h1></div>
+  <div class="heading-actions">
+    {% if machine_id %}<a class="button subtle" href="{{ url_for('machine_manuals', machine_id=machine_id) }}">{{ icon("book") }} Manage manuals</a>{% endif %}
+    <a class="button subtle" href="{{ url_for('machines') }}">{{ icon("arrow-left") }} Back to machines</a>
+  </div>
+</div>
+<form method="post" class="panel record-form machine-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <div class="section-heading"><h2>{{ icon("machine") }} Machine details</h2><span class="muted small">Machine type and manufacturer are required.</span></div>
+  <div class="form-grid">
+    {% for name, label in [("nickname","Nickname"),("machine_type","Machine type"),("manufacturer","Manufacturer"),("model","Model"),("serial_number","Serial number")] %}
+    <label>{{ label }}<input name="{{ name }}" value="{{ record[name] if record else '' }}" maxlength="200" {% if name in ("machine_type","manufacturer") %}required{% endif %}></label>
+    {% endfor %}
+    <label class="wide">Notes<textarea name="notes" rows="5" maxlength="5000">{{ record.notes if record else "" }}</textarea></label>
+  </div>
+  <div class="form-actions"><a class="button subtle" href="{{ url_for('machines') }}">Cancel</a><button class="button primary" type="submit">{{ icon("check") }} Save machine</button></div>
+</form>
+{% endblock %}

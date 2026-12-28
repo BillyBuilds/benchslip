@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "ui.html" import icon %}
+{% block title %}{{ 'Edit' if part_id else 'Add' }} inventory part{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">Parts inventory</p><h1>{{ 'Edit' if part_id else 'Add' }} inventory part</h1></div><a class="button subtle" href="{{ url_for('parts_inventory') }}">Back to inventory</a></div>
+<section class="panel inventory-form">
+<h2>{{ icon("box") }} Part details</h2>
+<p class="muted">All fields are optional. Blank quantity and prices default to zero.</p>
+<form method="post" class="form-grid">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {% for key, label, limit in [('part_number','Part number',100),('part_name','Part name',200),('brand','Brand',200),('machine','Machine / model this part fits',200),('supplier','Supplier',200)] %}
+  <label>{{ label }}<input name="{{ key }}" value="{{ values.get(key, '') }}" maxlength="{{ limit }}"></label>
+  {% endfor %}
+  <label>Quantity on hand<input name="quantity_on_hand" type="number" min="0" max="2147483647" placeholder="0" value="{{ values.get('quantity_on_hand', '') }}"></label>
+  <label>Cost ($)<input name="our_cost" type="number" min="0" max="999999999.99" step="0.01" placeholder="0.00" value="{{ values.get('our_cost', '') }}"></label>
+  <label>List price ($)<input name="list_price" type="number" min="0" max="999999999.99" step="0.01" placeholder="0.00" value="{{ values.get('list_price', '') }}"></label>
+  <label class="wide">Notes<textarea name="notes" rows="4" maxlength="1000">{{ values.get('notes', '') }}</textarea></label>
+  {% if duplicate %}<div class="wide"><p><a href="{{ url_for('inventory_detail', part_id=duplicate.id) }}" target="_blank" rel="noopener">View existing part {{ duplicate.part_name or ('#' ~ duplicate.id) }}</a></p><label><input type="checkbox" name="allow_duplicate" value="1"> Save this as a separate entry with the same part number</label></div>{% endif %}
+  <div class="wide form-actions"><button class="button primary" type="submit">{{ icon("check") }} Save part</button></div>
+</form></section>
+{% endblock %}

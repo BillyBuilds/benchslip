@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+{% from "ui.html" import icon %}
+{% macro customer_name(card) %}{% if card.customer and card.customer.endswith(" [Demo]") %}{{ card.customer[:-7] }} <small class="demo-tag">Demo</small>{% else %}{{ card.customer or "No customer" }}{% endif %}{% endmacro %}
+{% block title %}Dashboard{% endblock %}
+{% macro segs(segments) %}{% for text, bold in segments %}{% if bold %}<strong>{{ text }}</strong>{% else %}{{ text }}{% endif %}{% endfor %}{% endmacro %}
+{% macro machine_name(item) %}{{ ((((item.manufacturer or '') ~ ' ' ~ (item.model or ''))|trim) or item.machine_type) or "—" }}{% endmacro %}
+{% macro age_label(days) %}{% if days == 0 %}In today{% elif days == 1 %}1 day{% else %}{{ days }} days{% endif %}{% endmacro %}
+{% block content %}
+<div class="page-heading dashboard-heading">
+  <div><p class="eyebrow">Repair desk</p><h1>What needs doing</h1></div>
+  <a class="button primary" href="{{ url_for('repair_form') }}">{{ icon('plus') }} New repair intake</a>
+</div>
+{% if demo_data_present %}
+<section class="demo-banner" aria-label="Demo data notice">
+  <div><p class="eyebrow">DEMO WORKSPACE</p><h2>Fictional sample records are loaded</h2><p>Names, machines, and repair details are invented for demonstration. Records are marked DEMO.</p></div>
+  {% if g.user.role == 'admin' %}
+  <form method="post" action="{{ url_for('clear_demo_data') }}" data-confirm="Remove the sample demo records and any attachments added to those sample records? Other records and user accounts will be kept.">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button danger" type="submit">Remove demo data</button>
+  </form>
+  {% endif %}
+</section>
+{% elif can_load_demo_data %}
+<section class="demo-banner">
+  <div><p class="eyebrow">PRESENTATION SETUP</p><h2>Start with fictional sample records</h2><p>Load a small, clearly labeled demo dataset to explore the repair workflow. It is available only while this workspace has no customer, machine, or repair records.</p></div>
+  <form method="post" action="{{ url_for('load_demo_data') }}" data-confirm="Load fictional demo customers, machines, and repairs into this empty workspace?">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button" type="submit">Load demo data</button>
+  </form>
+</section>
+{% endif %}
+
+<div class="overview{% if not todo_file %} no-todo{% endif %}">
+  <section class="shop" aria-labelledby="summary-heading">
+    <h2 id="summary-heading">{{ icon("pulse") }} Shop at a glance</h2>
+    <div class="shop-stats">
+      <a class="gauge" href="#board" data-filter="all" title="Show all active repairs">
+        <svg viewBox="0 0 128 128" aria-hidden="true" fill="none">
+          <circle cx="64" cy="64" r="60" stroke="currentColor" stroke-width="5" stroke-dasharray="1 4"/>
+          <circle class="dial-track" cx="64" cy="64" r="51" stroke-width="6"/>
+          {% if counts.active %}
+          <circle class="dial-alert" cx="64" cy="64" r="51" stroke-width="6" pathLength="{{ counts.active }}" stroke-dasharray="{{ counts.attention }} {{ counts.active }}" transform="rotate(-90 64 64)"/>
+          {% endif %}
+        </svg>
+        <strong data-tile-count="all">{{ counts.active }}</strong><span>Active repairs</span>
+      </a>
+      <div class="shop-links">
+        <a href="#board" data-filter="attention" title="Overdue follow-ups, approvals and parts to order"><strong data-tile-count="attention">{{ counts.attention }}</strong>Need attention</a>
+        <a href="#board" data-filter="parts"><strong data-tile-count="Parts ready for order|Parts on way">{{ counts.waiting_parts }}</strong>Waiting on parts</a>
+        <a href="#board" data-filter="ready"><strong data-tile-count="OK to return">{{ counts.ready }}</strong>Ready to return</a>
+      </div>
+    </div>
+    {% if attention.overdue %}
+    <a class="overdue-link" href="#board" data-filter="overdue">{{ icon("alert") }} {{ attention.overdue }} overdue follow-up{{ "" if attention.overdue == 1 else "s" }} {{ icon("arrow-right") }}</a>
+    {% else %}<p class="all-clear">{{ icon("done") }} No overdue follow-ups</p>{% endif %}
+  </section>
+  <section class="aging">
+    <h2>{{ icon("clock") }} Longest in the shop</h2>
+    <ol>
+      {% for card in longest %}
+      <li><a href="{{ url_for('repair_detail', repair_id=card.id) }}">
+        <span class="ldash-id">#{{ card.id }}</span>
+        <span class="who"><strong>{{ customer_name(card) }}</strong><span>{{ machine_name(card) }}</span></span>
+        <span class="ldash-age{% if card.days_in_shop > 30 %} age-old{% elif card.days_in_shop > 7 %} age-mid{% endif %}">{{ age_label(card.days_in_shop) }}</span>
+      </a></li>
+      {% else %}<li class="empty">Active repairs with a received date will appear here.</li>{% endfor %}
+    </ol>
+  </section>
+  {% if todo_file %}
+  <section class="todo" id="todo" aria-labelledby="todo-heading">
+    <div class="section-heading">
+      <h2 id="todo-heading">{{ icon("tasks") }} To-do list</h2>
+      <button class="text-button" type="button" data-todo-edit>Edit list</button>
+    </div>
+    <div data-todo-view>
+      {% if todo_items %}
+      <div class="ldash-todo-list">
+        {% for item in todo_items %}
+          {% if item.kind == "gap" %}<div class="todo-gap" aria-hidden="true"></div>
+          {% elif item.kind == "heading" %}<h3 class="todo-heading">{{ segs(item.segments) }}</h3>
+          {% elif item.kind == "check" %}
+          <form class="todo-check{% if item.done %} is-done{% endif %}" method="post" action="{{ url_for('todo_toggle') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="line" value="{{ item.line }}">
+            <input type="hidden" name="raw" value="{{ item.raw }}">
+            <button class="todo-box" type="submit" role="checkbox" aria-checked="{{ 'true' if item.done else 'false' }}" title="{{ 'Mark as not done' if item.done else 'Mark as done' }}"><span class="sr-only">{{ item.raw }}</span>{{ icon("check") }}</button>
+            <span class="todo-text">{{ segs(item.segments) }}</span>
+          </form>
+          {% elif item.kind == "bullet" %}<p class="todo-bullet">{{ segs(item.segments) }}</p>
+          {% else %}<p class="todo-line">{{ segs(item.segments) }}</p>{% endif %}
+        {% endfor %}
+      </div>
+      {% else %}<p class="empty">Nothing on the list. Add something below.</p>{% endif %}
+      <form class="ldash-todo-add" method="post" action="{{ url_for('todo_add') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label class="sr-only" for="todo-new">New to-do</label>
+        <input id="todo-new" name="item" maxlength="300" placeholder="Add a to-do…" autocomplete="off" required>
+        <button class="button compact" type="submit">{{ icon("plus") }} Add</button>
+      </form>
+    </div>
+    <form class="ldash-todo-edit" method="post" action="{{ url_for('todo_save') }}" data-todo-editor hidden>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label class="sr-only" for="todo-content">To-do list text</label>
+      <textarea id="todo-content" name="content" rows="7" spellcheck="true">{{ todo_text }}</textarea>
+      <p class="ldash-sub">Saves straight to {{ todo_name }}. Tip: start a line with "- [ ]" to get a tick box. The old version is kept as a backup.</p>
+      <div class="ldash-todo-edit-actions">
+        <button class="button subtle compact" type="button" data-todo-cancel>Cancel</button>
+        <button class="button primary compact" type="submit">Save list</button>
+      </div>
+    </form>
+  </section>
+  {% endif %}
+
+</div>
+
+<section class="queue" id="board" aria-labelledby="board-heading">
+  <div class="section-heading">
+    <h2 id="board-heading">Active repair queue</h2>
+    <div class="queue-tools">
+      <label><span class="sr-only">Show repairs</span>
+        <select data-queue-filter>
+          <option value="all">All active</option>
+          <option value="attention">Need attention</option>
+          <option value="parts">Waiting on parts</option>
+          <option value="ready">Ready to return</option>
+          <option value="overdue">Overdue follow-ups</option>
+        </select>
+      </label>
+      <div class="view-toggle" role="group" aria-label="How to show the queue">
+        <button type="button" data-view="board" aria-pressed="true">{{ icon('board') }} Board</button>
+        <button type="button" data-view="list" aria-pressed="false">{{ icon('list') }} List</button>
+      </div>
+    </div>
+  </div>
+  <p class="queue-help" data-board-help>{% if g.user.role == 'admin' %}Drag a card or use its stage menu to move a repair. {% endif %}Select a repair to open it.</p>
+  <p class="board-status" data-board-status aria-live="polite"></p>
+  <p class="empty" data-queue-empty{% if counts.active %} hidden{% endif %}>{{ 'No matches. Choose All active to see the full queue.' if counts.active else 'No active repairs. Start a new intake when a machine arrives.' }}</p>
+
+  <div class="ldash-board" data-board data-csrf="{{ csrf_token }}">
+    {% for state, label, key in board_columns %}
+    <section class="ldash-col col-{{ key }}" id="col-{{ key }}" data-state="{{ state }}" data-label="{{ label }}" aria-label="{{ label }}">
+      <header><h3>{{ icon({"diagnosing":"search", "approval":"clipboard", "order":"box", "parts":"clock", "bench":"wrench", "ready":"done"}[key]) }} {{ label }}</h3><span class="ldash-count" data-count>{{ board[state]|length }}</span></header>
+      <div class="ldash-cards">
+        {% for card in board[state] %}
+        <article class="ldash-card{% if card.overdue %} is-overdue{% endif %}" data-card data-id="{{ card.id }}"
+                 data-row-link="{{ url_for('repair_detail', repair_id=card.id) }}" tabindex="0"
+                 aria-label="Repair {{ card.id }}, {{ card.customer or 'unknown customer' }}, {{ machine_name(card) }}"
+                 {% if g.user.role == 'admin' %}draggable="true" data-status-url="{{ url_for('dashboard_repair_status', repair_id=card.id) }}"{% endif %}>
+          <div class="ldash-card-top">
+            <span class="ldash-id">#{{ card.id }}</span>
+            {% if card.days_in_shop is not none %}<span class="ldash-age{% if card.days_in_shop > 30 %} age-old{% elif card.days_in_shop > 7 %} age-mid{% endif %}" title="Received {{ card.received_date|display_date }}">{{ age_label(card.days_in_shop) }}</span>{% endif %}
+          </div>
+          <strong class="ldash-customer">{{ customer_name(card) }}</strong>
+          <span class="ldash-machine">{{ machine_name(card) }}{% if card.machine_type and card.manufacturer %}<span>{{ card.machine_type }}</span>{% endif %}</span>
+          {% if card.overdue %}<span class="ldash-flag">{{ icon("alert") }} Follow-up overdue</span>{% endif %}
+          {% if card.note %}<p class="ldash-note" title="{{ card.note }}"><span>{{ card.note }}</span></p>{% endif %}
+          <div class="ldash-card-foot">
+            <span>{{ card.labor or "No labor yet" }}</span>
+            <span>{% if card.parts_total %}${{ "%.2f"|format(card.parts_total) }} parts{% else %}No parts{% endif %}</span>
+          </div>
+          {% if g.user.role == 'admin' %}
+          <label class="sr-only" for="stage-{{ card.id }}">Stage for repair {{ card.id }}</label>
+          <select class="ldash-stage" id="stage-{{ card.id }}" data-stage-select draggable="false">
+            {% for option_state, option_label, _key in board_columns %}<option value="{{ option_state }}"{% if option_state == state %} selected{% endif %}>{{ option_label }}</option>{% endfor %}
+          </select>
+          {% endif %}
+        </article>
+        {% endfor %}
+        <p class="ldash-empty">No repairs</p>
+      </div>
+    </section>
+    {% endfor %}
+  </div>
+
+  <div class="panel ldash-list" data-list-view hidden>
+    <p class="queue-help">Overdue and actionable work appears first. {% if g.user.role == 'admin' %}Choose a stage and select Save to update a repair.{% endif %}</p>
+    {% if active_queue %}
+    <div class="table-wrap"><table class="register dashboard-queue-table">
+      <thead><tr><th>Customer</th><th>Machine</th><th>Received</th><th>Workflow</th><th></th></tr></thead>
+      <tbody>{% for item in active_queue %}
+        {% set overdue = item.follow_up_date and item.follow_up_date < today_iso %}
+        <tr class="clickable-row{% if overdue %} queue-row-overdue{% elif item.repair_status == 'OK to return' %} queue-row-ready{% endif %}" data-list-id="{{ item.id }}" data-row-link="{{ url_for('repair_detail', repair_id=item.id) }}" tabindex="0" aria-label="Open repair details for {{ item.customer or 'unknown customer' }}">
+          <td>
+            <strong>{{ customer_name(item) }}</strong> <span class="ldash-id">#{{ item.id }}</span>
+            {% if item.customer and item.customer.startswith("DEMO - ") %} <span class="demo-tag">DEMO</span>{% endif %}
+            {% if overdue %}<span class="queue-note overdue">Follow-up overdue</span>
+            {% elif item.follow_up_date %}<span class="queue-note">Follow up {{ item.follow_up_date|display_date }}</span>{% endif %}
+          </td>
+          <td>{{ machine_name(item) }}{% if item.slip_number %}<span class="queue-note">Slip {{ item.slip_number }}</span>{% endif %}</td>
+          <td>{{ item.received_date|display_date or "—" }}</td>
+          <td>
+            {% if g.user.role == 'admin' %}
+            <form class="dashboard-status-form" method="post" action="{{ url_for('dashboard_repair_status', repair_id=item.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <label class="sr-only" for="workflow-{{ item.id }}">Workflow status for repair {{ item.id }}</label>
+              <select id="workflow-{{ item.id }}" name="repair_status">
+                {% for state in workflow_states %}<option value="{{ state }}"{% if item.repair_status == state %} selected{% endif %}>{{ state }}</option>{% endfor %}
+              </select>
+              <button class="button compact" type="submit">Save</button>
+            </form>
+            {% else %}<span class="badge">{{ item.repair_status or "Diagnosing" }}</span>{% endif %}
+          </td>
+          <td><a href="{{ url_for('repair_detail', repair_id=item.id) }}">Open</a></td>
+        </tr>
+      {% endfor %}</tbody>
+    </table></div>
+    {% endif %}
+  </div>
+</section>
+<script src="{{ url_for('static', filename='dashboard.js') }}" defer></script>
+{% endblock %}

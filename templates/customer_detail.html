@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "ui.html" import icon %}
+{% block title %}{{ customer.customer_name }}{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><p class="eyebrow">CUSTOMER SERVICE HISTORY</p><h1>{{ customer.customer_name }}</h1></div>
+<div class="heading-actions">
+  <a class="button subtle" href="{{ url_for('customers') }}">{{ icon("arrow-left") }} Back to customers</a>
+  {% if g.user.role == 'admin' %}<a class="button primary" href="{{ url_for('customer_edit', customer_id=customer.id) }}">{{ icon("edit") }} Edit / merge customer</a>{% endif %}
+</div>
+</div>
+<section class="metrics" aria-label="Customer summary">
+  <article class="metric"><span>Repair records</span><strong>{{ records|length }}</strong></article>
+  <article class="metric"><span>Latest intake</span><strong class="metric-date">{% set intake_dates = records|map(attribute='received_date')|select|list %}{{ intake_dates|max|display_date if intake_dates else "—" }}</strong></article>
+  <article class="metric"><span>Labor rate{% if not custom_rate %} (standard){% endif %}</span><strong>${{ "{:,.2f}".format(labor_rate) }}/hr</strong>{% if g.user.role == 'admin' %}<a class="metric-link" href="{{ url_for('customer_edit', customer_id=customer.id) }}#labor-rate">Change</a>{% endif %}</article>
+</section>
+<section class="panel">
+  <div class="section-heading"><h2>{{ icon("clipboard") }} Repair history</h2></div>
+  {% if records %}
+  <div class="table-wrap"><table class="register">
+    <thead><tr><th>Received</th><th>Work order</th><th>Status</th><th>Manufacturer</th><th>Model</th><th>Serial</th><th>Workflow</th><th></th></tr></thead>
+    <tbody>{% for item in records %}
+      <tr class="clickable-row" data-row-link="{{ url_for('repair_detail', repair_id=item.id, from_customer=customer.id) }}" tabindex="0" aria-label="Open repair {{ item.slip_number or item.id }} for {{ customer.customer_name }}">
+        <td>{{ item.received_date|display_date or "—" }}</td><td>{{ item.slip_number or "—" }}</td>
+        <td>{{ item.status }}</td><td>{{ item.manufacturer }}</td><td>{{ item.model }}</td>
+        <td>{{ item.serial_number or "—" }}</td><td><span class="badge">{{ item.repair_status or "Diagnosing" }}</span></td>
+        <td><a class="button subtle" href="{{ url_for('repair_detail', repair_id=item.id, from_customer=customer.id) }}">Full breakdown</a></td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="empty">No repair records were found for this customer.</p>{% endif %}
+</section>
+{% endblock %}
